@@ -1,6 +1,7 @@
-use alloy::primitives::Address;
-use alloy::primitives::address;
-use alloy::sol;
+use alloy::{
+    primitives::{Address, address},
+    sol,
+};
 
 sol! {
     #[sol(rpc)]

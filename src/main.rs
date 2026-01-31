@@ -1,32 +1,39 @@
 mod cli;
+mod coingecko;
 mod contracts;
 mod helper;
 mod output;
 
-use alloy::providers::Provider;
-use clap::Parser;
-use futures::{StreamExt, stream};
-use output::Output;
-
-use crate::output::{CsvRow, VestedAmount};
+use {
+    alloy::providers::{Provider, ProviderBuilder},
+    clap::Parser,
+    futures::{StreamExt, stream},
+    output::{CsvRow, Output, VestedAmount},
+};
 
 #[tokio::main]
 async fn main() {
     let args = cli::Arguments::parse();
-    println!("rpc: {}", args.rpc_url.to_string());
+    println!("rpc: {}", args.rpc_url);
+    println!("output_path: {:?}", args.output_file);
     println!("from: {}", args.start_date);
     println!("to: {}", args.end_date);
     println!("vcow claims: {:?}", args.vcow_vesting_claims);
     println!("cow claims: {:?}", args.cow_vesting_claims);
 
-    let output = Output::new(args.output_file);
-    let rpc = alloy::providers::ProviderBuilder::new()
-        .connect_http(args.rpc_url)
-        .erased();
+    let output = Output::new(
+        args.output_file,
+        &args.vcow_vesting_claims,
+        &args.cow_vesting_claims,
+    );
+    let rpc = ProviderBuilder::new().connect_http(args.rpc_url).erased();
 
     let vcow = contracts::VCOW::new(contracts::VCOW_ADDRESS, rpc.clone());
     let cow_allocation_module =
         contracts::CowVestingModule::new(contracts::COW_VESTING_MODULE_ADDRESS, rpc.clone());
+
+    let prices =
+        coingecko::fetch_prices(args.start_date, args.end_date, args.coingecko_api_key).await;
 
     let days = args
         .start_date
@@ -40,6 +47,7 @@ async fn main() {
             let cow_allocation_module = cow_allocation_module.clone();
             let vcow_vesting_claims = args.vcow_vesting_claims.clone();
             let cow_vesting_claims = args.cow_vesting_claims.clone();
+            let prices = prices.clone();
 
             async move {
                 // find block closest to the target day
@@ -55,7 +63,7 @@ async fn main() {
                             .block(block_number.into())
                             .call()
                             .await
-                            .unwrap();
+                            .unwrap_or_default();
                         VestedAmount { owner, amount }
                     }
                 });
@@ -69,7 +77,7 @@ async fn main() {
                             .block(block_number.into())
                             .call()
                             .await
-                            .unwrap();
+                            .unwrap_or_default();
                         VestedAmount { owner, amount }
                     }
                 });
@@ -83,10 +91,11 @@ async fn main() {
                 let mut row = CsvRow::new(day);
                 row.vested_vcow.extend(vcow_results);
                 row.vested_cow.extend(cow_results);
+                row.price = *prices.get(&day).unwrap_or(&0.);
                 row
             }
         })
-        .buffered(10)
+        .buffered(50)
         .for_each(|row| async {
             output.add_row(row);
         })

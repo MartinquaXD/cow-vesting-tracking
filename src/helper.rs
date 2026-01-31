@@ -1,6 +1,10 @@
-use alloy::providers::{DynProvider, Provider};
-use futures::join;
+use {
+    alloy::providers::{DynProvider, Provider},
+    futures::join,
+};
 
+/// Does a binary search over all blocks to find the one with the closest timestamp.
+/// Logic taken from cast.
 pub async fn block_with_timestamp(ts_target: u64, provider: DynProvider) -> u64 {
     let last_block_num = provider.get_block_number().await.unwrap();
 

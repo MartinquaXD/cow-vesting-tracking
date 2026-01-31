@@ -1,9 +1,12 @@
-use alloy::primitives::Address;
-use chrono::NaiveDate;
-use std::path::PathBuf;
-use url::Url;
+use {
+    alloy::primitives::Address,
+    chrono::{NaiveDate, Utc},
+    clap::Parser,
+    std::{path::PathBuf, sync::Arc},
+    url::Url,
+};
 
-#[derive(clap::Parser, Debug)]
+#[derive(Parser, Debug)]
 pub(crate) struct Arguments {
     /// RPC used to query the blockchain. Needs to be an archive node
     /// when analysing old historic data. (ethereum mainnet)
@@ -30,8 +33,12 @@ pub(crate) struct Arguments {
     /// Addresses with CoW token vesting claims you want to analyse.
     #[arg(env, short, long, value_delimiter = ',')]
     pub cow_vesting_claims: Vec<Address>,
+
+    /// Coingecko pro API key used to fetch historic prices.
+    #[arg(env, long)]
+    pub coingecko_api_key: Arc<str>,
 }
 
 fn today() -> NaiveDate {
-    chrono::Utc::now().date_naive()
+    Utc::now().date_naive()
 }

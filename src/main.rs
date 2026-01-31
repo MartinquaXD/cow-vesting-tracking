@@ -5,6 +5,7 @@ mod output;
 
 use alloy::providers::Provider;
 use clap::Parser;
+use futures::{StreamExt, stream};
 use output::Output;
 
 use crate::output::{CsvRow, VestedAmount};
@@ -27,38 +28,70 @@ async fn main() {
     let cow_allocation_module =
         contracts::CowVestingModule::new(contracts::COW_VESTING_MODULE_ADDRESS, rpc.clone());
 
-    for day in args
+    let days = args
         .start_date
         .iter_days()
-        .take_while(|date| date <= &args.end_date)
-    {
-        // find block closest to the target day
-        let unix_timestamp = day.and_time(Default::default()).and_utc().timestamp() as u64;
-        let block_number = helper::block_with_timestamp(unix_timestamp, rpc.clone()).await;
+        .take_while(|date| date <= &args.end_date);
 
-        let mut row = CsvRow::new(day);
+    stream::iter(days)
+        .map(|day| {
+            let rpc = rpc.clone();
+            let vcow = vcow.clone();
+            let cow_allocation_module = cow_allocation_module.clone();
+            let vcow_vesting_claims = args.vcow_vesting_claims.clone();
+            let cow_vesting_claims = args.cow_vesting_claims.clone();
 
-        // check various vesting schedules at that block
-        for owner in args.vcow_vesting_claims.iter().cloned() {
-            // query the total vested vcow claim of that owner at the given block
-            let amount = vcow
-                .cumulativeVestedBalance(owner)
-                .block(block_number.into())
-                .call()
-                .await
-                .unwrap();
-            row.vested_vcow.push(VestedAmount{owner, amount});
-        }
+            async move {
+                // find block closest to the target day
+                let unix_timestamp = day.and_time(Default::default()).and_utc().timestamp() as u64;
+                let block_number = helper::block_with_timestamp(unix_timestamp, rpc.clone()).await;
 
-        for owner in args.cow_vesting_claims.iter().cloned() {
-            // query the total vested cow claim of that owner at the given block
-            let amount = cow_allocation_module
-                .claimableCow(owner)
-                .block(block_number.into())
-                .call()
-                .await
-                .unwrap();
-            row.vested_vcow.push(VestedAmount{owner, amount});
-        }
-    }
+                // check various vcow vesting schedules at that block concurrently
+                let vcow_futures = vcow_vesting_claims.iter().cloned().map(|owner| {
+                    let vcow = vcow.clone();
+                    async move {
+                        let amount = vcow
+                            .cumulativeVestedBalance(owner)
+                            .block(block_number.into())
+                            .call()
+                            .await
+                            .unwrap();
+                        VestedAmount { owner, amount }
+                    }
+                });
+
+                // check various cow vesting schedules at that block concurrently
+                let cow_futures = cow_vesting_claims.iter().cloned().map(|owner| {
+                    let cow_allocation_module = cow_allocation_module.clone();
+                    async move {
+                        let amount = cow_allocation_module
+                            .claimableCow(owner)
+                            .block(block_number.into())
+                            .call()
+                            .await
+                            .unwrap();
+                        VestedAmount { owner, amount }
+                    }
+                });
+
+                // check all vesting schedules concurrently
+                let (vcow_results, cow_results) = futures::join!(
+                    futures::future::join_all(vcow_futures),
+                    futures::future::join_all(cow_futures)
+                );
+
+                let mut row = CsvRow::new(day);
+                row.vested_vcow.extend(vcow_results);
+                row.vested_vcow.extend(cow_results);
+                row
+            }
+        })
+        .buffered(10)
+        .for_each(|row| async {
+            output.add_row(row);
+        })
+        .await;
+
+    // finish output (i.e. write to CSV if that was configured)
+    output.finish().await;
 }

@@ -1,3 +1,4 @@
+use alloy::primitives::utils::format_ether;
 use alloy::primitives::{Address, U256};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -23,10 +24,13 @@ impl Output {
         }
     }
 
-    pub fn add_row(&self, row: CsvRow) {
+    pub fn add_row(&self, mut row: CsvRow) {
+        row.vested_vcow.sort_by_key(|vesting| vesting.owner);
+        row.vested_cow.sort_by_key(|vesting| vesting.owner);
+
         match self {
             Self::Stdout => {
-                // print
+                println!("{row}");
             }
             Self::Csv { data, .. } => {
                 data.lock().unwrap().push(row);
@@ -55,6 +59,17 @@ pub struct CsvRow {
     pub vested_vcow: Vec<VestedAmount>,
     pub vested_cow: Vec<VestedAmount>,
     pub price: f64,
+}
+
+impl std::fmt::Display for CsvRow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_fmt(format_args!("{}, {}, {}, {}",
+            self.date,
+            self.price,
+            self.vested_vcow.iter().map(|vesting| format_ether(vesting.amount)).collect::<Vec<_>>().join(", "),
+            self.vested_cow.iter().map(|vesting| format_ether(vesting.amount)).collect::<Vec<_>>().join(", ")
+        ))
+    }
 }
 
 pub struct VestedAmount {

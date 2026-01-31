@@ -82,7 +82,7 @@ async fn main() {
 
                 let mut row = CsvRow::new(day);
                 row.vested_vcow.extend(vcow_results);
-                row.vested_vcow.extend(cow_results);
+                row.vested_cow.extend(cow_results);
                 row
             }
         })

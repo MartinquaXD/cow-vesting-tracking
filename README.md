@@ -10,7 +10,7 @@ Zusaetzlich ermittlet das Program auch den [Preis](https://www.coingecko.com/en/
 
 1. Rust installieren: <https://rust-lang.org/learn/get-started/>
 2. Repository auschecken
-3. Programm ausfuehren: `cargo run -- <Argumente>
+3. Programm ausfuehren: `cargo run -- <Argumente>`
 
 ```
 cargo run -- --help

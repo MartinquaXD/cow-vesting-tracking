@@ -1,4 +1,4 @@
-# vCoW / CoW Token Vesting Analse
+# vCoW / CoW Token Vesting Analyse
 
 Dieses Programm analysisert die Vestingplaene von vCoW und CoW token Allokationen.
 vCoW vesting wird auf dem vCoW contract selbst ([0xD057B63f5E69CF1B929b356b579Cba08D7688048](https://etherscan.io/address/0xD057B63f5E69CF1B929b356b579Cba08D7688048)) mit der Funktion `cumulativeVestedBalance(address)` ueberprueft.

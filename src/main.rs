@@ -5,7 +5,10 @@ mod helper;
 mod output;
 
 use {
-    alloy::providers::{Provider, ProviderBuilder},
+    alloy::{
+        primitives::U256,
+        providers::{Provider, ProviderBuilder},
+    },
     clap::Parser,
     futures::{StreamExt, stream},
     output::{CsvRow, Output, VestedAmount},
@@ -58,13 +61,16 @@ async fn main() {
                 let vcow_futures = vcow_vesting_claims.iter().cloned().map(|owner| {
                     let vcow = vcow.clone();
                     async move {
-                        let amount = vcow
+                        let total_vested = vcow
                             .cumulativeVestedBalance(owner)
                             .block(block_number.into())
                             .call()
                             .await
                             .unwrap_or_default();
-                        VestedAmount { owner, amount }
+                        VestedAmount {
+                            owner,
+                            amount: total_vested,
+                        }
                     }
                 });
 
@@ -72,12 +78,23 @@ async fn main() {
                 let cow_futures = cow_vesting_claims.iter().cloned().map(|owner| {
                     let cow_allocation_module = cow_allocation_module.clone();
                     async move {
-                        let amount = cow_allocation_module
+                        let claimable = cow_allocation_module
                             .claimableCow(owner)
                             .block(block_number.into())
                             .call()
                             .await
                             .unwrap_or_default();
+                        let already_claimed = cow_allocation_module
+                            .allocation(owner)
+                            .block(block_number.into())
+                            .call()
+                            .await
+                            .map(|allocation| allocation._1)
+                            .unwrap_or_default()
+                            .to::<U256>();
+
+                        let amount = claimable + already_claimed;
+
                         VestedAmount { owner, amount }
                     }
                 });

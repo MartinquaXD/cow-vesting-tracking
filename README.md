@@ -3,8 +3,8 @@
 Dieses Programm analysisert die Vestingplaene von vCoW und CoW token Allokationen.
 vCoW vesting wird auf dem vCoW contract selbst ([0xD057B63f5E69CF1B929b356b579Cba08D7688048](https://etherscan.io/address/0xD057B63f5E69CF1B929b356b579Cba08D7688048)) mit der Funktion `cumulativeVestedBalance(address)` ueberprueft.
 Der Fortschritt von CoW vesting Plaenen wird mittels des allocation modules ([0x582A254713b65c140840ade25A692fBe2610682d](https://etherscan.io/address/0x582A254713b65c140840ade25A692fBe2610682d)) und den Funktionen `claimableCow(address)` and `allocation(address)` nachverfolgt. Die Menge an gevesteten tokens ist die Summe der claimable tokens und der der claimed tokens (zurueckgegeben von der `allocation()` Funktion).
-Fuer jeden Tag im eingestellten Zeitraum wird der erste Block des Tages gefunden und die Werte fuer den Tag ermittelt und festgehalten.
-Zusaetzlich ermittlet das Program auch den [Preis](https://www.coingecko.com/en/coins/cow-protocol) des CoW tokens an dem Tag mit der Coingecko API ermittelt (<https://docs.coingecko.com/reference/coins-id-ohlc-range>).
+Fuer jeden Tag im eingestellten Zeitraum wird der erste Block des Tages gefunden und die Werte fuer den Tag ermittelt und festgehalten. Fuer historische Analysen wird ein ethereum archive node benoetigt.
+Zusaetzlich ermittlet das Program auch den [Preis](https://www.coingecko.com/en/coins/cow-protocol) des CoW tokens an dem Tag mit der Coingecko API ermittelt (<https://docs.coingecko.com/reference/coins-id-ohlc-range>). Dafuer wird ein coingecko pro API key benoetigt.
 
 ### Benutzung
 
